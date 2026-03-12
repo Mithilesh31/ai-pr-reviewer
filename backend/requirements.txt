@@ -1,0 +1,14 @@
+Flask==3.1.0
+flask-cors==5.0.0
+PyGithub==2.5.0
+scikit-learn==1.6.1
+pandas==2.2.3
+numpy==2.2.0
+requests==2.32.3
+python-dotenv==1.0.1
+gunicorn==23.0.0
+plotly==5.24.1
+joblib==1.4.2
+radon==6.0.1
+pytest==8.3.4
+pytest-cov==6.0.0

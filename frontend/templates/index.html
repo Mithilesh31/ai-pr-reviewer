@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI PR Reviewer — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600&family=Syne:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.26.0/plotly.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+
+<!-- ── Sidebar ─────────────────────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="logo">
+    <span class="logo-icon">⬡</span>
+    <div>
+      <div class="logo-title">AI PR Reviewer</div>
+      <div class="logo-sub">CI/CD Intelligence</div>
+    </div>
+  </div>
+  <nav class="nav">
+    <a class="nav-link active" href="#">📊 Dashboard</a>
+    <a class="nav-link" href="#analyze-section">🔍 Analyze Code</a>
+    <a class="nav-link" href="#history-section">📋 History</a>
+    <a class="nav-link" href="{{ backend_url }}/health" target="_blank">⚡ API Health</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="status-dot"></div>
+    <span>API Connected</span>
+  </div>
+</aside>
+
+<!-- ── Main ────────────────────────────────────────────────────────────────── -->
+<main class="main">
+
+  <!-- Header -->
+  <header class="page-header">
+    <div>
+      <h1 class="page-title">Pipeline Dashboard</h1>
+      <p class="page-subtitle">Real-time code quality metrics across all pull requests</p>
+    </div>
+    <div class="header-actions">
+      <span class="badge badge-live">● LIVE</span>
+      <button class="btn-refresh" onclick="refreshMetrics()">↻ Refresh</button>
+    </div>
+  </header>
+
+  <!-- ── Metric Cards ─────────────────────────────────────────────────────── -->
+  <section class="cards-grid">
+
+    <div class="card card-teal">
+      <div class="card-icon">📦</div>
+      <div class="card-body">
+        <div class="card-value" id="prs-analyzed">{{ metrics.prs_analyzed }}</div>
+        <div class="card-label">PRs Analyzed</div>
+      </div>
+      <div class="card-trend">↑ total</div>
+    </div>
+
+    <div class="card card-amber">
+      <div class="card-icon">⭐</div>
+      <div class="card-body">
+        <div class="card-value" id="avg-score">{{ metrics.avg_score }}</div>
+        <div class="card-label">Avg Quality Score</div>
+      </div>
+      <div class="card-trend">/ 100</div>
+    </div>
+
+    <div class="card card-red">
+      <div class="card-icon">⛔</div>
+      <div class="card-body">
+        <div class="card-value" id="prs-blocked">{{ metrics.prs_blocked }}</div>
+        <div class="card-label">PRs Blocked</div>
+      </div>
+      <div class="card-trend">score &lt; 70</div>
+    </div>
+
+    <div class="card card-green">
+      <div class="card-icon">✅</div>
+      <div class="card-body">
+        <div class="card-value" id="pass-rate">{{ metrics.pass_rate }}%</div>
+        <div class="card-label">Pass Rate</div>
+      </div>
+      <div class="card-trend">merged</div>
+    </div>
+
+  </section>
+
+  <!-- ── Charts Row ───────────────────────────────────────────────────────── -->
+  <section class="charts-row">
+    <div class="chart-card wide">
+      <div class="chart-header">
+        <h2 class="chart-title">Quality Score Over Time</h2>
+        <span class="chart-sub">Last 30 analyses — threshold at 70</span>
+      </div>
+      <div id="score-chart"></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <h2 class="chart-title">Grade Distribution</h2>
+      </div>
+      <div id="grade-chart"></div>
+    </div>
+  </section>
+
+  <!-- ── Live Code Analyzer ───────────────────────────────────────────────── -->
+  <section class="analyzer-section" id="analyze-section">
+    <div class="section-header">
+      <h2 class="section-title">🔍 Live Code Analyzer</h2>
+      <p class="section-sub">Paste any Python code and get an instant AI review</p>
+    </div>
+    <div class="analyzer-grid">
+      <div class="analyzer-input">
+        <div class="editor-bar">
+          <span class="editor-dot red"></span>
+          <span class="editor-dot amber"></span>
+          <span class="editor-dot green"></span>
+          <span class="editor-lang">Python</span>
+        </div>
+        <textarea id="code-input" class="code-editor" placeholder="# Paste your Python code here...
+def bad_function(user_input):
+    password = 'admin123'
+    eval(user_input)"></textarea>
+        <button class="btn-analyze" onclick="analyzeCode()">
+          ▶ Run AI Analysis
+        </button>
+      </div>
+      <div class="analyzer-output" id="analyzer-output">
+        <div class="output-placeholder">
+          <div class="placeholder-icon">⬡</div>
+          <p>Results will appear here</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Recent PRs Table ─────────────────────────────────────────────────── -->
+  <section class="table-section" id="history-section">
+    <div class="section-header">
+      <h2 class="section-title">📋 Recent Analyses</h2>
+    </div>
+    <div class="table-wrapper">
+      <table class="pr-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>File / PR</th>
+            <th>Score</th>
+            <th>Grade</th>
+            <th>Status</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="history-tbody">
+          {% for item in metrics.history[-15:]|reverse %}
+          <tr>
+            <td class="mono">{{ loop.index }}</td>
+            <td class="mono filename">{{ item.filename or item.pr_url or '—' }}</td>
+            <td>
+              <div class="score-cell">
+                <div class="score-bar-mini">
+                  <div class="score-fill" style="width:{{ item.score }}%;
+                    background: {% if item.score >= 70 %}var(--teal){% else %}var(--red){% endif %}">
+                  </div>
+                </div>
+                <span class="mono">{{ item.score }}</span>
+              </div>
+            </td>
+            <td><span class="grade-badge grade-{{ item.grade }}">{{ item.grade }}</span></td>
+            <td>
+              {% if item.blocked %}
+                <span class="status-badge blocked">⛔ Blocked</span>
+              {% else %}
+                <span class="status-badge passed">✅ Passed</span>
+              {% endif %}
+            </td>
+            <td class="mono timestamp">{{ item.timestamp[:16].replace('T',' ') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ── Model Info ────────────────────────────────────────────────────────── -->
+  <section class="model-section">
+    <h2 class="section-title">🧠 Model Architecture</h2>
+    <div class="model-grid">
+      <div class="model-card">
+        <div class="model-name">Bug Detector</div>
+        <div class="model-type">Random Forest · 200 trees</div>
+        <div class="model-features">20 AST features · Trained on 2000 samples</div>
+        <div class="model-weight">Weight: 35%</div>
+      </div>
+      <div class="model-card">
+        <div class="model-name">Security Scanner</div>
+        <div class="model-type">Gradient Boosting + 17 OWASP Rules</div>
+        <div class="model-features">Pattern matching + ML hybrid</div>
+        <div class="model-weight">Weight: 45%</div>
+      </div>
+      <div class="model-card">
+        <div class="model-name">Code Smell Detector</div>
+        <div class="model-type">AST Traversal · Rule-based</div>
+        <div class="model-features">Cyclomatic complexity · Naming · Duplication</div>
+        <div class="model-weight">Weight: 20%</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ── Scripts ─────────────────────────────────────────────────────────────── -->
+<script>
+const HISTORY = {{ metrics.history | tojson }};
+const BACKEND = "{{ backend_url }}";
+
+// ── Score over time chart ─────────────────────────────────────────────────────
+(function buildScoreChart() {
+  const recent = HISTORY.slice(-30);
+  const xs = recent.map((_, i) => i + 1);
+  const ys = recent.map(d => d.score);
+  const colors = ys.map(s => s >= 70 ? '#00d4aa' : '#ff4455');
+
+  Plotly.newPlot('score-chart', [
+    {
+      x: xs, y: ys,
+      type: 'scatter', mode: 'lines+markers',
+      line: { color: '#00d4aa', width: 2 },
+      marker: { color: colors, size: 8 },
+      fill: 'tozeroy',
+      fillcolor: 'rgba(0,212,170,0.07)',
+      name: 'Score',
+    },
+    {
+      x: [1, xs.length], y: [70, 70],
+      type: 'scatter', mode: 'lines',
+      line: { color: '#ff4455', dash: 'dash', width: 1 },
+      name: 'Threshold (70)',
+    }
+  ], {
+    paper_bgcolor: 'transparent',
+    plot_bgcolor:  'transparent',
+    font: { family: 'JetBrains Mono', color: '#8899aa', size: 11 },
+    xaxis: { gridcolor: '#0d2030', showgrid: true, title: 'Analysis #' },
+    yaxis: { gridcolor: '#0d2030', range: [0, 105], title: 'Score' },
+    margin: { t: 10, b: 40, l: 50, r: 20 },
+    showlegend: true,
+    legend: { bgcolor: 'transparent', font: { color: '#8899aa' } },
+  }, { responsive: true, displayModeBar: false });
+})();
+
+// ── Grade distribution pie ────────────────────────────────────────────────────
+(function buildGradeChart() {
+  const grades = { A:0, B:0, C:0, D:0, F:0 };
+  HISTORY.forEach(d => { if (grades[d.grade] !== undefined) grades[d.grade]++; });
+  Plotly.newPlot('grade-chart', [{
+    labels: Object.keys(grades),
+    values: Object.values(grades),
+    type: 'pie',
+    hole: 0.55,
+    marker: { colors: ['#00d4aa','#0088ff','#ffaa00','#ff7700','#ff4455'] },
+    textfont: { family: 'JetBrains Mono', color: '#fff' },
+  }], {
+    paper_bgcolor: 'transparent',
+    plot_bgcolor:  'transparent',
+    margin: { t: 10, b: 10, l: 10, r: 10 },
+    showlegend: true,
+    legend: { bgcolor: 'transparent', font: { color: '#8899aa', family: 'JetBrains Mono' } },
+  }, { responsive: true, displayModeBar: false });
+})();
+
+// ── Live code analysis ────────────────────────────────────────────────────────
+async function analyzeCode() {
+  const code = document.getElementById('code-input').value.trim();
+  if (!code) return;
+
+  const out = document.getElementById('analyzer-output');
+  out.innerHTML = '<div class="loading">⬡ Analysing<span class="dots">...</span></div>';
+
+  try {
+    const resp = await fetch(`${BACKEND}/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, filename: 'live_analysis.py' }),
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    renderResult(out, data);
+  } catch (e) {
+    out.innerHTML = `<div class="error-msg">❌ ${e.message}</div>`;
+  }
+}
+
+function renderResult(container, data) {
+  const blocked = data.blocked;
+  const bar = '█'.repeat(Math.round(data.score/5)) + '░'.repeat(20-Math.round(data.score/5));
+  const issueRows = (data.security || []).map(f =>
+    `<tr><td><span class="sev-${f.severity.toLowerCase()}">${f.severity}</span></td>
+     <td class="mono">${f.type}</td><td>line ${f.line||'?'}</td><td>${f.suggestion}</td></tr>`
+  ).join('') + (data.bugs || []).map(b =>
+    `<tr><td><span class="sev-medium">BUG</span></td>
+     <td class="mono">${b.type}</td><td>line ${b.line||'?'}</td><td>${b.description}</td></tr>`
+  ).join('');
+
+  container.innerHTML = `
+    <div class="result-header ${blocked ? 'result-blocked' : 'result-passed'}">
+      ${blocked ? '⛔ MERGE BLOCKED' : '✅ APPROVED'}
+    </div>
+    <div class="result-score">
+      <span class="score-big">${data.score}</span><span class="score-label">/100 · Grade ${data.grade}</span>
+    </div>
+    <div class="score-bar-full"><div class="score-fill-full" style="width:${data.score}%;
+      background:${data.score>=70?'var(--teal)':'var(--red)'}"></div></div>
+    <div class="breakdown-row">
+      <div class="breakdown-item"><span>Security</span><strong>${data.breakdown.security.toFixed(0)}</strong></div>
+      <div class="breakdown-item"><span>Bugs</span><strong>${data.breakdown.bugs.toFixed(0)}</strong></div>
+      <div class="breakdown-item"><span>Quality</span><strong>${data.breakdown.smells.toFixed(0)}</strong></div>
+    </div>
+    ${issueRows ? `
+    <table class="issues-table">
+      <thead><tr><th>Severity</th><th>Type</th><th>Location</th><th>Fix</th></tr></thead>
+      <tbody>${issueRows}</tbody>
+    </table>` : '<div class="no-issues">No issues detected 🎉</div>'}
+  `;
+}
+
+// ── Auto-refresh metrics every 30 s ──────────────────────────────────────────
+async function refreshMetrics() {
+  try {
+    const r = await fetch('/api/metrics');
+    const m = await r.json();
+    document.getElementById('prs-analyzed').textContent = m.prs_analyzed;
+    document.getElementById('avg-score').textContent = m.avg_score;
+    document.getElementById('prs-blocked').textContent = m.prs_blocked;
+    document.getElementById('pass-rate').textContent = m.pass_rate + '%';
+  } catch(e) { console.warn('refresh failed', e); }
+}
+setInterval(refreshMetrics, 30000);
+</script>
+</body>
+</html>

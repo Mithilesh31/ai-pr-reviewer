@@ -1,0 +1,54 @@
+version: "3.9"
+
+services:
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../Dockerfile
+    container_name: ai-pr-reviewer-backend
+    ports:
+      - "5000:5000"
+    environment:
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET:-secret}
+      - FLASK_ENV=${FLASK_ENV:-production}
+      - QUALITY_THRESHOLD=${QUALITY_THRESHOLD:-70}
+      - WEIGHT_SECURITY=${WEIGHT_SECURITY:-0.45}
+      - WEIGHT_BUGS=${WEIGHT_BUGS:-0.35}
+      - WEIGHT_SMELLS=${WEIGHT_SMELLS:-0.20}
+    volumes:
+      - model-data:/app/models/saved
+      - ./backend/data:/app/data
+      - ./backend/logs:/app/logs
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  frontend:
+    image: python:3.11-slim
+    container_name: ai-pr-reviewer-frontend
+    working_dir: /app
+    command: >
+      sh -c "pip install flask flask-cors requests python-dotenv -q &&
+             python dashboard.py"
+    ports:
+      - "5001:5001"
+    environment:
+      - BACKEND_URL=http://backend:5000
+      - FRONTEND_PORT=5001
+    volumes:
+      - ./frontend:/app
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  model-data:
+    driver: local

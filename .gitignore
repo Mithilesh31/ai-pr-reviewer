@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+*.whl
+
+# Virtual environments
+venv/
+env/
+.venv/
+.env
+
+# Environment files (keep .env.example, ignore real .env)
+.env
+!.env.example
+
+# Trained models (large binary files — regenerate with trainer.py)
+backend/models/saved/*.pkl
+
+# Logs
+backend/logs/*.log
+logs/
+
+# Docker
+.dockerignore
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# JetBrains
+.idea/
+*.iml
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# Test output
+.coverage
+htmlcov/
+.pytest_cache/
+*.xml
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Node (if you add frontend tooling later)
+node_modules/
